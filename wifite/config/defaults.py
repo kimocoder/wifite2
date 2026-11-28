@@ -95,6 +95,7 @@ def initialize_defaults(cls):
     cls.wpa3_only = False  # Only attack WPA3-SAE networks, skip WPA2-only
     cls.wpa3_no_downgrade = False  # Disable transition mode downgrade attacks
     cls.wpa3_force_sae = False  # Skip WPA2 attacks on transition mode
+    cls.smart_order = False  # Reorder attacks by a PMF-aware plan (--smart-order)
     cls.wpa3_check_dragonblood = False  # Only scan for Dragonblood vulnerabilities
     cls.wpa3_attack_timeout = None  # WPA3-specific timeout (defaults to wpa_attack_timeout)
     cls.dragonblood_timing = False  # Enable Dragonblood timing attack (CVE-2019-13377)

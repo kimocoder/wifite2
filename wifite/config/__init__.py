@@ -161,6 +161,7 @@ class Configuration:
     owe_filter = None
     wpa3_no_downgrade = None
     wpa3_force_sae = None
+    smart_order = None  # PMF-aware attack ordering (--smart-order)
     wpa3_check_dragonblood = None
     wpa3_attack_timeout = None
     dragonblood_timing = None

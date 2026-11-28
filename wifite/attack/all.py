@@ -86,6 +86,37 @@ class AttackAll:
 
         return attacked_targets
 
+    @staticmethod
+    def _smart_order(target, attacks):
+        """Reorder built attack instances by the PMF-aware planner.
+
+        Best-effort: any failure leaves the default order untouched so that
+        ordering can never break an attack run.
+        """
+        from ..util.attack_planner import plan_from_target, order_items_by_plan
+
+        def label(a):
+            name = type(a).__name__
+            if name == 'AttackWPS':
+                # All WPS variants share one label so pixie/null-PIN/PIN stay
+                # grouped in their original order ahead of the key attacks.
+                return 'wps'
+            return {
+                'AttackPMKID': 'pmkid',
+                'AttackWPA': 'wpa-handshake',
+                'AttackWPA3SAE': 'wpa3-sae',
+                'AttackOWE': 'owe-transition-check',
+            }.get(name, name)
+
+        try:
+            ordered = order_items_by_plan(attacks, label, plan_from_target(target))
+            log_info('AttackAll', 'smart-order: %s -> %s'
+                     % ([label(a) for a in attacks], [label(a) for a in ordered]))
+            return ordered
+        except Exception as exc:  # never let ordering break an attack run
+            log_info('AttackAll', 'smart-order skipped: %s' % exc)
+            return attacks
+
     @classmethod
     def attack_single(cls, target, targets_remaining, session=None, session_mgr=None):
         """
@@ -205,6 +236,9 @@ class AttackAll:
                     if not Configuration.use_pmkid_only:
                         attacks.append(AttackWPA(target))
 
+
+        if Configuration.smart_order and len(attacks) > 1:
+            attacks = cls._smart_order(target, attacks)
 
         if not attacks:
             Color.pl('{!} {R}Error: {O}Unable to attack: no attacks available')
