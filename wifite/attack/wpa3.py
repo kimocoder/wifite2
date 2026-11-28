@@ -200,7 +200,11 @@ class AttackWPA3SAE(Attack):
             self.crack_result = CrackResultWPA(
                 result.bssid, result.essid, result.capfile, None)
             self.crack_result.dump()
-            self.success = True
+            # The downgrade captured a crackable WPA2 handshake but has NOT
+            # cracked it. Record a capture, not a keyless "cracked" result, so
+            # all.py does not write a key-less entry to cracked.json.
+            self.success = False
+            self.capture_success = True
             return True
         Color.pl('{!} {O}Downgrade attack failed{W}')
         return False
@@ -392,9 +396,15 @@ class AttackWPA3SAE(Attack):
         self.crack_result = CrackResultSAE(
             handshake.bssid, handshake.essid, handshake.capfile, key)
         self.crack_result.dump()
-        self.success = True
         if key is None:
+            # A captured SAE handshake is NOT offline-crackable. Record it as a
+            # capture, not a cracked win, so all.py does not write a key-less
+            # entry to cracked.json or report the target as cracked.
+            self.success = False
+            self.capture_success = True
             self._warn_sae_not_offline_crackable()
+        else:
+            self.success = True
 
     def _warn_sae_not_offline_crackable(self):
         """Honest caveat: a captured SAE handshake is NOT offline-crackable.
