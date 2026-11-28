@@ -445,10 +445,13 @@ class AttackWPA(Attack):
                 # Use the new HashcatCracker for non-blocking execution and progress polling
                 # First, generate the hash file (we use the existing HcxPcapngTool logic via a helper)
                 crack_ran = False
-                hash_file = HcxPcapngTool.generate_hash_file(handshake, target_is_wpa3_sae, show_command=Configuration.verbose > 1)
-
+                # Initialize before the call that can raise ValueError, so the
+                # `except ValueError` fall-through does not hit `if device_error`
+                # with these unbound on the first wordlist.
                 device_error = False
                 run_error = False
+                hash_file = HcxPcapngTool.generate_hash_file(handshake, target_is_wpa3_sae, show_command=Configuration.verbose > 1)
+
                 if hash_file is None:
                     # Fallback to aircrack-ng if hash file generation failed
                     key = Hashcat.crack_handshake(handshake, target_is_wpa3_sae, show_command=Configuration.verbose > 1, wordlist=wordlist)
