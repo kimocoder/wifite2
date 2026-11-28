@@ -232,6 +232,11 @@ This command provides a comprehensive report including:
 Features
 --------
 
+### Enterprise certificate audit
+
+Check a supplied authentication-server certificate against an organization CA
+and expected hostname using the [offline certificate audit](docs/ENTERPRISE_CERT_AUDIT.md).
+
 ### Attack Methods
 * **[PMKID hash capture](https://hashcat.net/forum/thread-7717.html)** - Fast, clientless WPA/WPA2 attack (enabled by default)
 * **Passive PMKID Sniffing** - Continuous, untargeted PMKID capture from all nearby networks (use with: `--pmkid-passive`)
