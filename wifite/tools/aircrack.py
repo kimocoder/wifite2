@@ -61,13 +61,25 @@ class Aircrack(Dependency):
 
     @staticmethod
     def _hex_and_ascii_key(hex_raw):
+        if hex_raw is None:
+            return None, None
+
+        # aircrack-ng writes the key followed by a trailing newline; strip any
+        # surrounding whitespace so it is not fed to int(byt, 16).
+        hex_raw = hex_raw.strip()
+
         hex_chars = []
         ascii_key = ''
         for index in range(0, len(hex_raw), 2):
             byt = hex_raw[index:index + 2]
+            try:
+                byt_int = int(byt, 16)
+            except ValueError:
+                # Non-hex byte (stray/partial character) — skip it rather
+                # than crash the WEP key parser.
+                continue
             hex_chars.append(byt)
-            byt_int = int(byt, 16)
-            if byt_int < 32 or byt_int > 127 or ascii_key is None:
+            if ascii_key is None or byt_int < 32 or byt_int > 127:
                 ascii_key = None  # Not printable
             else:
                 ascii_key += chr(byt_int)

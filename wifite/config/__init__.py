@@ -3,6 +3,7 @@
 
 import os
 import re
+import sys
 from ..util.color import Color
 from ..tools.macchanger import Macchanger
 
@@ -570,7 +571,7 @@ class Configuration:
             Color.pl('{!} You can restart NetworkManager when finished ({C}service NetworkManager start{W})')
             # Airmon.start_network_manager()
 
-        exit(code)
+        sys.exit(code)
 
     @classmethod
     def dump(cls):

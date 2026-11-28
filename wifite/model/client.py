@@ -27,6 +27,16 @@ class Client:
         self.packets = int(fields[4].strip())
         self.bssid = fields[5].strip().upper()
 
+    @property
+    def associated(self):
+        """Whether this client is associated with an access point.
+
+        Airodump marks unassociated clients with a '(not associated)' BSSID,
+        which ``__init__`` upper-cases to '(NOT ASSOCIATED)'. Compare
+        case-insensitively so the filter is not defeated by the upper-casing.
+        """
+        return 'not associated' not in self.bssid.lower()
+
     def __str__(self):
         """ String representation of a Client """
         result = ''

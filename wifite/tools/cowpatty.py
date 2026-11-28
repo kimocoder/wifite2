@@ -56,6 +56,12 @@ class CowpattyCracker:
 
     def start(self, show_command=False):
         """Launch cowpatty and start the stdout reader thread."""
+        # cowpatty requires an SSID (-s). A None essid would otherwise be
+        # placed into the argv list and make Popen raise a cryptic TypeError.
+        if not self.essid:
+            raise ValueError(
+                'Cowpatty requires an ESSID, but none is known for this handshake.'
+            )
         command = [
             'cowpatty',
             '-f', self.wordlist,
@@ -103,7 +109,7 @@ class CowpattyCracker:
                     if kps >= 1_000_000:
                         self._status['speed'] = f'{kps / 1_000_000:.1f} Mk/s'
                     elif kps >= 1_000:
-                        self._status['speed'] = f'{kps / 1_000:.1f} kk/s'
+                        self._status['speed'] = f'{kps / 1_000:.1f} k/s'
                     else:
                         self._status['speed'] = f'{kps:.0f} k/s'
                     if self._total_keys > count and kps > 0:
@@ -164,6 +170,12 @@ class Cowpatty(Dependency):
     @staticmethod
     def crack_handshake(handshake, show_command=False, wordlist=None):
         wordlist = wordlist or Configuration.wordlist
+
+        # cowpatty cannot run without an SSID; skip cleanly rather than crash.
+        if not getattr(handshake, 'essid', None):
+            Color.pl('{!} {O}Cowpatty requires an ESSID but none is known; '
+                     'skipping cowpatty{W}')
+            return None
 
         with CowpattyCracker(handshake.capfile, handshake.essid, wordlist) as cracker:
             cracker.start(show_command=show_command)
