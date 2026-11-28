@@ -13,7 +13,6 @@ from ..model.handshake import Handshake
 from ..model.pmkid_result import CrackResultPMKID
 from ..model.wpa_result import CrackResultWPA
 from ..model.sae_result import CrackResultSAE
-from ..model.sae_handshake import SAEHandshake
 from ..tools.aircrack import Aircrack
 from ..tools.cowpatty import Cowpatty
 from ..tools.hashcat import Hashcat, HcxPcapngTool
@@ -21,7 +20,6 @@ from ..tools.john import John
 from ..tools.tshark import Tshark
 from ..util.color import Color
 from ..util.process import Process
-from ..util.sae_crack import SAECracker
 
 def print_cracking_command(tool_name, command_parts):
     """
@@ -295,7 +293,7 @@ class CrackHelper:
             else:
                 return None
         elif lowered.endswith('.22000'):
-            # Hashcat mode 22000 covers both PMKID and SAE hashes.
+            # Hashcat mode 22000 covers WPA-PBKDF2 PMKID and EAPOL records.
             if hs_file.startswith('sae_handshake_'):
                 hs_type, prefix = 'SAE', 'sae_handshake_'
             elif hs_file.startswith('pmkid_'):
@@ -505,12 +503,8 @@ class CrackHelper:
         elif hs['type'] == '4-WAY':
             crack_result = cls.crack_4way(hs, tool)
         elif hs['type'] == 'SAE':
-            if hs['filename'].lower().endswith('.22000'):
-                # Already a mode-22000 hash; no pcap conversion needed.
-                crack_result = cls.crack_pmkid(
-                    hs, tool, result_cls=CrackResultSAE)
-            else:
-                crack_result = cls.crack_sae(hs, tool)
+            cls.crack_sae(hs, tool)
+            return
         else:
             raise ValueError(f'Cannot crack handshake: Type is not PMKID, 4-WAY, or SAE. Handshake={hs}')
 
@@ -562,7 +556,7 @@ class CrackHelper:
     @classmethod
     def crack_pmkid(cls, hs, tool, result_cls=CrackResultPMKID):
         if tool != 'hashcat':
-            Color.pl('{+} {C}Note:{W} PMKID/SAE hashes are cracked with '
+            Color.pl('{+} {C}Note:{W} PMKID hashes are cracked with '
                      '{C}hashcat{W}')
 
         # show_command is True when verbose or when --print-crack-cmd is set
@@ -582,35 +576,9 @@ class CrackHelper:
 
     @classmethod
     def crack_sae(cls, hs, tool):
-        """Crack WPA3-SAE handshake using hashcat."""
-        if tool != 'hashcat':
-            Color.pl('{!} {O}Note: WPA3-SAE handshakes can only be cracked using {C}hashcat{W}')
-            return None
-
-        # show_command is True when verbose or when --print-crack-cmd is set
-        show_cmd = Configuration.show_cracking_command or Configuration.verbose > 0
-
-        # Create SAEHandshake object
-        sae_handshake = SAEHandshake(
-            capfile=hs['filename'],
-            bssid=hs['bssid'],
-            essid=hs['essid']
-        )
-
-        wordlists_to_try = Configuration.wordlists if Configuration.wordlists else [Configuration.wordlist]
-
-        for wordlist in wordlists_to_try:
-            wordlist_name = os.path.basename(wordlist)
-            Color.pl('{+} Trying wordlist: {C}%s{W}' % wordlist_name)
-            key = SAECracker.crack_sae_handshake(
-                sae_handshake,
-                wordlist=wordlist,
-                show_command=show_cmd,
-                verbose=show_cmd
-            )
-            if key is not None:
-                return CrackResultSAE(hs['bssid'], hs['essid'], hs['filename'], key)
-
+        """Explain that an SAE capture is not a WPA2 password verifier."""
+        Color.pl('{!} {O}Captured SAE exchanges cannot be directly cracked '
+                 'as WPA2 PMKID/EAPOL hashes.{W}')
         return None
 
 if __name__ == '__main__':
