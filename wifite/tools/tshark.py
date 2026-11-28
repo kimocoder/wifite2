@@ -12,6 +12,7 @@ from .dependency import Dependency
 from ..model.target import WPSState
 from ..util.process import Process
 import re
+import binascii
 import select
 from typing import ClassVar
 
@@ -224,24 +225,28 @@ class Tshark(Dependency):
             '-r', capfile,
             '-n',
             '-Y', 'wlan.fc.type_subtype == 0x08 || wlan.fc.type_subtype == 0x05',
+            '-T', 'fields',
+            '-e', 'wlan.bssid',
+            '-e', 'wlan.ssid',
+            '-E', 'occurrence=f',
         ]
 
         tshark = Process(command, devnull=False)
 
         for line in tshark.stdout().split('\n'):
-            mac_regex = ('[a-zA-Z0-9]{2}:' * 6)[:-1]
-            match = re.search(f'({mac_regex}) [^ ]* ({mac_regex}).*.*SSID=(.*)$', line)
-            if match is None:
+            fields = line.split('\t', 1)
+            if len(fields) != 2:
                 continue
-
-            (src, dst, essid) = match.groups()
-            essid = essid.strip().strip('"')
-
-            if dst.lower() == 'ff:ff:ff:ff:ff:ff':
+            src, ssid_hex = fields
+            if bssid is not None and bssid.lower() != src.lower():
                 continue
-
-            if (bssid is not None and bssid.lower() == src.lower()) or bssid is None:
-                ssid_pairs.add((src, essid))
+            try:
+                ssid_bytes = binascii.unhexlify(ssid_hex)
+            except (ValueError, TypeError, binascii.Error):
+                continue
+            if not ssid_bytes.strip(b'\0'):
+                continue
+            ssid_pairs.add((src, ssid_bytes.decode('utf-8', errors='surrogateescape')))
 
         return list(ssid_pairs)
 

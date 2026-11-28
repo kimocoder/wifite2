@@ -200,12 +200,12 @@ class Scanner:
         for target in self.targets:
             # if Configuration.wps_only and target.wps not in [WPSState.UNLOCKED, WPSState.LOCKED]:
             #    continue
-            if bssid and target.bssid and bssid.lower() == target.bssid.lower():
-                self.target = target
-                break
-            if essid and target.essid and essid == target.essid:
-                self.target = target
-                break
+            if bssid and (not target.bssid or bssid.lower() != target.bssid.lower()):
+                continue
+            if essid and (not target.essid or essid != target.essid):
+                continue
+            self.target = target
+            break
 
         if self.target:
             Color.pl('\n{+} {C}found target{G} %s {W}({G}%s{W})' % (self.target.bssid, self.target.essid))
