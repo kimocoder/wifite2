@@ -144,8 +144,7 @@ class Airodump(Dependency):
     @classmethod
     def delete_airodump_temp_files(cls, output_file_prefix):
         """
-        Deletes airodump* files in the temp directory.
-        Also deletes replay_*.cap and *.xor files in pwd.
+        Deletes capture and replay files in the temporary directory.
         """
         # Remove all temp files
         for fil in cls.find_files_by_output_prefix(output_file_prefix):
@@ -153,15 +152,6 @@ class Airodump(Dependency):
                 os.remove(fil)
             except FileNotFoundError:
                 pass  # File already removed
-
-        # Remove .cap and .xor files from pwd
-        cwd = os.getcwd()
-        for fil in os.listdir(cwd):
-            if fil.startswith('replay_') and (fil.endswith('.cap') or fil.endswith('.xor')):
-                try:
-                    os.remove(os.path.join(cwd, fil))
-                except FileNotFoundError:
-                    pass  # File already removed
 
         # Remove replay/cap/xor files from temp
         temp_dir = Configuration.temp()
@@ -241,18 +231,18 @@ class Airodump(Dependency):
         except ImportError:
             encoding = 'utf-8'
 
-        with open(csv_filename, encoding=encoding, errors='ignore') as csvopen:
-            lines = []
-            has_null = False
-            for line in csvopen:
-                if '\0' in line:
-                    if not has_null:
-                        log_warning('Airodump', 'Null bytes found in CSV data, stripping them')
-                        has_null = True
-                    line = line.replace('\0', '')
-                lines.append(line)
+        with open(csv_filename, encoding=encoding, errors='ignore', newline='') as csvopen:
+            def cleaned_lines():
+                has_null = False
+                for line in csvopen:
+                    if '\0' in line:
+                        if not has_null:
+                            log_warning('Airodump', 'Null bytes found in CSV data, stripping them')
+                            has_null = True
+                        line = line.replace('\0', '')
+                    yield line
 
-            csv_reader = csv.reader(lines,
+            csv_reader = csv.reader(cleaned_lines(),
                                     delimiter=',',
                                     quoting=csv.QUOTE_ALL,
                                     skipinitialspace=True,

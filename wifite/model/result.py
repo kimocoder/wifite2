@@ -7,6 +7,8 @@ from ..config import Configuration
 import os
 import re
 import time
+import fcntl
+import tempfile
 from json import loads, dumps
 
 
@@ -42,33 +44,37 @@ class CrackResult:
     def save(self):
         """ Adds this crack result to the cracked file and saves it. """
         name = CrackResult.cracked_file
-        saved_results = []
-        if os.path.exists(name):
-            with open(name) as fid:
-                text = fid.read()
+        with open(name + '.lock', 'a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            saved_results = []
+            if os.path.exists(name):
+                with open(name, encoding='utf-8') as fid:
+                    saved_results = loads(fid.read())
+                if not isinstance(saved_results, list):
+                    raise ValueError('Expected a list of results in %s' % name)
+
+            this_dict = self.to_dict()
+            this_dict.pop('date')
+            for entry in saved_results:
+                this_dict['date'] = entry.get('date')
+                if entry == this_dict:
+                    Color.pl('{+} {C}%s{O} already exists in {G}%s{O}, skipping.' % (
+                        self.essid, Configuration.cracked_file))
+                    return
+
+            saved_results.append(self.to_dict())
+            directory = os.path.dirname(os.path.abspath(name))
+            temp_name = None
             try:
-                saved_results = loads(text)
-            except (ValueError, TypeError) as e:
-                Color.pl('{!} JSON parsing error in %s: %s' % (name, str(e)))
-            except OSError as e:
-                Color.pl('{!} File access error for %s: %s' % (name, str(e)))
-            except Exception as e:
-                Color.pl('{!} Unexpected error loading %s: %s' % (name, str(e)))
-
-        # Check for duplicates
-        this_dict = self.to_dict()
-        this_dict.pop('date')
-        for entry in saved_results:
-            this_dict['date'] = entry.get('date')
-            if entry == this_dict:
-                # Skip if we already saved this BSSID+ESSID+TYPE+KEY
-                Color.pl('{+} {C}%s{O} already exists in {G}%s{O}, skipping.' % (
-                    self.essid, Configuration.cracked_file))
-                return
-
-        saved_results.append(self.to_dict())
-        with open(name, 'w') as fid:
-            fid.write(dumps(saved_results, indent=2))
+                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=directory, delete=False) as fid:
+                    temp_name = fid.name
+                    fid.write(dumps(saved_results, indent=2))
+                    fid.flush()
+                    os.fsync(fid.fileno())
+                os.replace(temp_name, name)
+            finally:
+                if temp_name and os.path.exists(temp_name):
+                    os.remove(temp_name)
         Color.pl('{+} saved result to {C}%s{W} ({G}%d total{W})'
                  % (name, len(saved_results)))
 
