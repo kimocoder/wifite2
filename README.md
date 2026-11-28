@@ -232,6 +232,13 @@ This command provides a comprehensive report including:
 Features
 --------
 
+### Offline PMKID credential verification
+
+Check a supplied WPA/WPA2-Personal credential against an existing PMKID without
+starting wireless tools: `python3 -m wifite.util.pmkid_verify record.22000`.
+See the [PMKID verification guide](docs/PMKID_VERIFY.md) for supported records
+and limitations.
+
 ### Attack Methods
 * **[PMKID hash capture](https://hashcat.net/forum/thread-7717.html)** - Fast, clientless WPA/WPA2 attack (enabled by default)
 * **Passive PMKID Sniffing** - Continuous, untargeted PMKID capture from all nearby networks (use with: `--pmkid-passive`)
