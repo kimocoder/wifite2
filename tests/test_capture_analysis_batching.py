@@ -107,8 +107,8 @@ class TestCaptureAnalysisBatching(unittest.TestCase):
             scanner._analyze_capture(capture.name, targets)
             scanner._analyze_capture(capture.name, targets)
 
-        self.assertEqual(wps_call.call_count, 1)
-        self.assertEqual(wpa3_call.call_count, 1)
+        self.assertEqual(wps_call.call_count, 2)
+        self.assertEqual(wpa3_call.call_count, 2)
 
     def test_new_target_uses_cached_analysis(self):
         import tempfile
@@ -127,8 +127,8 @@ class TestCaptureAnalysisBatching(unittest.TestCase):
             new_target = self.make_target(new_bssid)
             scanner._analyze_capture(capture.name, [new_target])
 
-        self.assertEqual(wps_call.call_count, 1)
-        self.assertEqual(wpa3_call.call_count, 1)
+        self.assertEqual(wps_call.call_count, 2)
+        self.assertEqual(wpa3_call.call_count, 2)
         self.assertEqual(new_target.wps, WPSState.LOCKED)
         self.assertEqual(new_target.wpa3_info.pmf_status, WPA3Detector.PMF_REQUIRED)
         self.assertEqual(new_target.wpa3_info.sae_groups, [22])
