@@ -643,3 +643,11 @@ Interface 15mon is too long for linux so it will be renamed to the old style (wl
     time.sleep(1)
     print('yes should stop now')
     p.interrupt()
+
+# add nexmon_nh
+# to fix the libnexmonkali of the nexmon kali nethunter phone
+try:
+    from .nexmon_nh import apply_patches as _nh_apply
+    _nh_apply()
+except Exception:
+    pass
