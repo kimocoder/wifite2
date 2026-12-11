@@ -72,6 +72,13 @@ class AttackWPS(Attack):
             return self._handle_wps_skip(
                 '\r{!} {O}--pixie{R} was given, ignoring WPS PIN Attack on {O}%s{W}'
             )
+
+        # Bully's adapter does not implement the Reaver null-PIN mode. Sending
+        # it there would silently run an ordinary PIN attack instead.
+        if self.null_pin and (Configuration.use_bully or not Reaver.exists()):
+            Color.pl('{!} {O}Skipping WPS null-PIN check: this mode requires reaver{W}')
+            self.success = False
+            return False
         
         # Cache pixie-dust support check to avoid duplicate reaver -h calls
         reaver_supports_pixie = Reaver.is_pixiedust_supported() if self.pixie_dust else True
