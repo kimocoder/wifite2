@@ -22,13 +22,13 @@ class WPA3AttackStrategy:
     - Transition mode (WPA2/WPA3 support)
     - PMF (Protected Management Frames) status
     - Dragonblood vulnerability indicators
-    - Attack success probability
+    - Available capture paths
 
     Strategy Priority:
-    1. Downgrade (transition mode) - 80-90% success rate
-    2. Dragonblood (vulnerable targets) - 40-50% success rate
-    3. SAE Capture (standard) - 60-70% success rate
-    4. Passive (PMF required) - 50-60% success rate
+    1. Transition mode
+    2. Dragonblood indicators
+    3. SAE capture
+    4. Passive capture when PMF is required
     """
 
     # Attack strategy constants
@@ -48,8 +48,8 @@ class WPA3AttackStrategy:
     # Strategy explanations for user display
     STRATEGY_EXPLANATIONS: ClassVar[dict[str, str]] = {
         DOWNGRADE: 'Network supports both WPA2 and WPA3. Forcing WPA2 connection for traditional handshake capture.',
-        DRAGONBLOOD: 'Network appears vulnerable to Dragonblood attacks. Attempting timing-based exploitation.',
-        SAE_CAPTURE: 'Capturing WPA3-SAE handshake for offline dictionary attack.',
+        DRAGONBLOOD: 'Dragonblood indicators may warrant timing analysis; they do not establish vulnerability.',
+        SAE_CAPTURE: 'Capturing WPA3-SAE authentication frames for analysis; these are not directly crackable as WPA2 hashes.',
         PASSIVE: 'PMF is required - deauth attacks disabled. Waiting for natural client reconnections.'
     }
 
@@ -83,22 +83,18 @@ class WPA3AttackStrategy:
             return None
 
         # Priority 1: Downgrade attack for transition mode networks
-        # Highest success rate (80-90%)
         if WPA3AttackStrategy.can_use_downgrade(wpa3_info):
             return WPA3AttackStrategy.DOWNGRADE
 
         # Priority 2: Dragonblood exploitation for vulnerable targets
-        # Moderate success rate (40-50%) but faster than brute force
         if WPA3AttackStrategy.should_use_dragonblood(wpa3_info):
             return WPA3AttackStrategy.DRAGONBLOOD
 
         # Priority 3: Standard SAE capture if deauth is possible
-        # Good success rate (60-70%)
         if WPA3AttackStrategy.can_use_deauth(wpa3_info):
             return WPA3AttackStrategy.SAE_CAPTURE
 
         # Priority 4: Passive capture when PMF prevents deauth
-        # Lower success rate (50-60%) but only option when PMF required
         return WPA3AttackStrategy.PASSIVE
 
     @staticmethod
