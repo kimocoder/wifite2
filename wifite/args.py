@@ -517,6 +517,13 @@ against the real AP and captures valid passwords.
                                       'Uses traditional mode-switching approach even when multiple interfaces '
                                       'are available. (default: {G}off{W})'))
 
+        glob.add_argument('--smart-order',
+                          action='store_true',
+                          dest='smart_order',
+                          help=Color.s('Reorder each target\'s attacks by a PMF-aware plan: prefer '
+                                      'clientless/deauth-free methods (PMKID/WPS) and deprioritize deauth '
+                                      'when 802.11w PMF is required. (default: {G}off{W})'))
+
         glob.add_argument('--interface-primary',
                           action='store',
                           dest='interface_primary',
