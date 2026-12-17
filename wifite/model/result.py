@@ -6,6 +6,7 @@ from ..config import Configuration
 
 import os
 import re
+import tempfile
 import time
 from json import loads, dumps
 
@@ -39,26 +40,61 @@ class CrackResult:
         Color.p('{D}%s{W}' % self.readable_date.ljust(19))
         Color.p('  ')
 
+    @staticmethod
+    def _backup_unreadable(name):
+        """Move an unreadable cracked file aside so no data is silently lost."""
+        try:
+            backup = '%s.corrupt-%d' % (name, int(time.time()))
+            os.replace(name, backup)
+            Color.pl('{!} {O}Backed up unreadable %s to %s{W}' % (name, backup))
+        except OSError:
+            pass
+
+    @staticmethod
+    def _atomic_write_json(name, data):
+        """Write JSON to `name` atomically (temp file + fsync + os.replace)."""
+        directory = os.path.dirname(os.path.abspath(name)) or '.'
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix='.cracked-', suffix='.tmp')
+        try:
+            with os.fdopen(fd, 'w') as fid:
+                fid.write(dumps(data, indent=2))
+                fid.flush()
+                os.fsync(fid.fileno())
+            os.replace(tmp, name)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+
     def save(self):
         """ Adds this crack result to the cracked file and saves it. """
         name = CrackResult.cracked_file
         saved_results = []
         if os.path.exists(name):
-            with open(name) as fid:
-                text = fid.read()
             try:
-                saved_results = loads(text)
-            except (ValueError, TypeError) as e:
-                Color.pl('{!} JSON parsing error in %s: %s' % (name, str(e)))
-            except OSError as e:
-                Color.pl('{!} File access error for %s: %s' % (name, str(e)))
-            except Exception as e:
-                Color.pl('{!} Unexpected error loading %s: %s' % (name, str(e)))
+                with open(name) as fid:
+                    saved_results = loads(fid.read())
+            except (ValueError, TypeError, OSError) as e:
+                # Never overwrite a file we could not parse -- that would drop
+                # every previously-saved result. Back it up and start fresh.
+                Color.pl('{!} {O}Could not read %s (%s); backing it up before '
+                         'saving{W}' % (name, str(e)))
+                self._backup_unreadable(name)
+                saved_results = []
+        if not isinstance(saved_results, list):
+            Color.pl('{!} {O}%s did not contain a list; backing it up before '
+                     'saving{W}' % name)
+            self._backup_unreadable(name)
+            saved_results = []
 
-        # Check for duplicates
+        # Check for duplicates (tolerating malformed entries).
         this_dict = self.to_dict()
         this_dict.pop('date')
         for entry in saved_results:
+            if not isinstance(entry, dict):
+                continue
             this_dict['date'] = entry.get('date')
             if entry == this_dict:
                 # Skip if we already saved this BSSID+ESSID+TYPE+KEY
@@ -67,8 +103,7 @@ class CrackResult:
                 return
 
         saved_results.append(self.to_dict())
-        with open(name, 'w') as fid:
-            fid.write(dumps(saved_results, indent=2))
+        self._atomic_write_json(name, saved_results)
         Color.pl('{+} saved result to {C}%s{W} ({G}%d total{W})'
                  % (name, len(saved_results)))
 
@@ -123,12 +158,16 @@ class CrackResult:
     def load_all(cls):
         if not os.path.exists(cls.cracked_file):
             return []
-        with open(cls.cracked_file) as json_file:
-            try:
-                json = loads(json_file.read())
-            except ValueError:
-                return []
-        return json
+        try:
+            with open(cls.cracked_file) as json_file:
+                data = loads(json_file.read())
+        except (ValueError, OSError):
+            return []
+        if not isinstance(data, list):
+            # A malformed-but-valid-JSON file (dict, scalar, list of scalars)
+            # must not crash callers that iterate dict entries.
+            return []
+        return [item for item in data if isinstance(item, dict)]
 
     @classmethod
     def load_ignored_bssids(cls, ignore_cracked=False):
@@ -166,39 +205,42 @@ class CrackResult:
     @staticmethod
     def load(json):
         """ Returns an instance of the appropriate object given a json instance """
+        if not isinstance(json, dict):
+            return None
         result = None
-        if json['type'] == 'WPA':
+        kind = json.get('type')
+        if kind == 'WPA':
             from .wpa_result import CrackResultWPA
-            result = CrackResultWPA(bssid=json['bssid'],
-                                    essid=json['essid'],
-                                    handshake_file=json['handshake_file'],
-                                    key=json['key'])
-        elif json['type'] == 'WEP':
+            result = CrackResultWPA(bssid=json.get('bssid'),
+                                    essid=json.get('essid'),
+                                    handshake_file=json.get('handshake_file'),
+                                    key=json.get('key'))
+        elif kind == 'WEP':
             from .wep_result import CrackResultWEP
-            result = CrackResultWEP(bssid=json['bssid'],
-                                    essid=json['essid'],
-                                    hex_key=json['hex_key'],
-                                    ascii_key=json['ascii_key'])
+            result = CrackResultWEP(bssid=json.get('bssid'),
+                                    essid=json.get('essid'),
+                                    hex_key=json.get('hex_key'),
+                                    ascii_key=json.get('ascii_key'))
 
-        elif json['type'] == 'WPS':
+        elif kind == 'WPS':
             from .wps_result import CrackResultWPS
-            result = CrackResultWPS(bssid=json['bssid'],
-                                    essid=json['essid'],
-                                    pin=json['pin'],
-                                    psk=json['psk'])
+            result = CrackResultWPS(bssid=json.get('bssid'),
+                                    essid=json.get('essid'),
+                                    pin=json.get('pin'),
+                                    psk=json.get('psk'))
 
-        elif json['type'] == 'PMKID':
+        elif kind == 'PMKID':
             from .pmkid_result import CrackResultPMKID
-            result = CrackResultPMKID(bssid=json['bssid'],
-                                      essid=json['essid'],
-                                      pmkid_file=json['pmkid_file'],
-                                      key=json['key'])
+            result = CrackResultPMKID(bssid=json.get('bssid'),
+                                      essid=json.get('essid'),
+                                      pmkid_file=json.get('pmkid_file'),
+                                      key=json.get('key'))
 
-        elif json['type'] == 'Evil Twin':
+        elif kind == 'Evil Twin':
             from .eviltwin_result import CrackResultEvilTwin
-            result = CrackResultEvilTwin(bssid=json['bssid'],
-                                         essid=json['essid'],
-                                         key=json['key'],
+            result = CrackResultEvilTwin(bssid=json.get('bssid'),
+                                         essid=json.get('essid'),
+                                         key=json.get('key'),
                                          clients_connected=json.get('clients_connected', 0),
                                          credential_attempts=json.get('credential_attempts', 0),
                                          validation_time=json.get('validation_time', 0.0),
@@ -206,10 +248,10 @@ class CrackResult:
 
         else:
             from .ignored_result import CrackResultIgnored
-            result = CrackResultIgnored(bssid=json['bssid'],
-                                        essid=json['essid'])
+            result = CrackResultIgnored(bssid=json.get('bssid'),
+                                        essid=json.get('essid'))
 
-        result.date = json['date']
+        result.date = json.get('date') or int(time.time())
         result.readable_date = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(result.date))
         return result
 
