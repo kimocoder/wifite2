@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 
 """
-SAE Cracking Module
+SAE capture compatibility helpers.
 
-This module provides functionality to crack WPA3-SAE handshakes using hashcat.
-Supports dictionary attacks, rule-based attacks, and mask attacks.
+Hashcat mode 22000 handles WPA-PBKDF2 PMKID and EAPOL records, not a captured
+SAE exchange as a directly verifiable password hash.
 """
 
 import os
@@ -22,14 +22,9 @@ from ..util.process import Process
 
 class SAECracker:
     """
-    Handles cracking of WPA3-SAE handshakes using hashcat mode 22000.
-    
-    Supports:
-    - Dictionary attacks
-    - Rule-based attacks
-    - Mask attacks
-    - Progress monitoring
-    - GPU acceleration
+    Legacy adapter retained for compatibility with existing callers.
+
+    A captured SAE exchange is not a hashcat mode 22000 password verifier.
     """
     
     # Hashcat mode for WPA3-SAE
@@ -60,7 +55,7 @@ class SAECracker:
         scope=None
     ) -> Optional[str]:
         """
-        Crack a SAE handshake using hashcat mode 22000.
+        Explain that direct SAE password verification is unsupported.
         
         Args:
             sae_handshake: SAEHandshake object to crack
@@ -71,21 +66,12 @@ class SAECracker:
             verbose: Whether to display progress information
         
         Returns:
-            Cracked password if successful, None otherwise
+            None; WPA2 records in a mixed capture require separate assessment.
         """
-        cracker = SAECracker(sae_handshake, wordlist, scope=scope)
-        
-        # Convert handshake to hashcat format
-        if not cracker._prepare_hash_file():
-            return None
-        
-        # Determine attack type
-        if mask:
-            return cracker._crack_with_mask(mask, show_command, verbose)
-        elif rules:
-            return cracker._crack_with_rules(rules, show_command, verbose)
-        else:
-            return cracker._crack_with_wordlist(show_command, verbose)
+        Color.pl('{!} {O}A captured SAE exchange cannot be directly verified '
+                 'with hashcat mode 22000. A WPA2 PMKID or EAPOL record, if '
+                 'present, must be assessed separately.{W}')
+        return None
     
     def _prepare_hash_file(self) -> bool:
         """
