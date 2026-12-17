@@ -317,7 +317,8 @@ class AttackAll:
                 session_mgr.save_session(session)
                 Color.pl('{+} {D}Session updated: target {C}%s{D} marked as {R}failed{W}' % target.bssid)
 
-        if attack_successful and attack.success:
+        if attack_successful and attack.success and \
+                getattr(attack, 'crack_result', None) is not None:
             attack.crack_result.save()
 
         return True  # Keep attacking other targets
