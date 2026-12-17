@@ -60,6 +60,7 @@ class Aireplay(Thread, Dependency):
     dependency_required = True
     dependency_name = 'aireplay-ng'
     dependency_url = 'https://www.aircrack-ng.org/install.html'
+    output_history_limit = 131072
     
     # Track if native Scapy deauth is available
     _native_deauth_available = None
@@ -146,7 +147,7 @@ class Aireplay(Thread, Dependency):
             try:
                 with open(self.output_file, 'r+') as fid:
                     lines = fid.read()
-                    self.stdout += lines
+                    self.stdout = (self.stdout + lines)[-self.output_history_limit:]
                     fid.seek(0)
                     fid.truncate()
             except OSError:
