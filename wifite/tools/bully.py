@@ -285,10 +285,13 @@ class Bully(Attack, Dependency):
 
     def parse_line_thread(self):
         for line in iter(self.bully_proc.pid.stdout.readline, b''):
+            # ``line`` is raw bytes; a non-UTF-8 ESSID byte must not raise
+            # UnicodeDecodeError and kill this daemon reader thread.
+            line = line.decode('utf-8', errors='replace')
+            line = line.replace('\r', '').replace('\n', '').strip()
+            # Skip blank lines (comparison now operates on the decoded string).
             if line == '':
                 continue
-            line = line.decode('utf-8')
-            line = line.replace('\r', '').replace('\n', '').strip()
 
             if Configuration.verbose > 1:
                 Color.pe('\n{P} [bully:stdout] %s' % line)
@@ -449,8 +452,12 @@ class Bully(Attack, Dependency):
             self.pins_remaining -= 1
 
     def stop(self):
-        if hasattr(self, 'pid') and self.pid and self.pid.poll() is None:
-            self.pid.interrupt()
+        # The live subprocess handle is ``self.bully_proc`` (a Process),
+        # not ``self.pid`` (which is initialised to None and never reassigned).
+        # Interrupt the real handle so bully releases the interface.
+        proc = getattr(self, 'bully_proc', None)
+        if proc is not None and proc.poll() is None:
+            proc.interrupt()
 
     def __del__(self):
         self.stop()
