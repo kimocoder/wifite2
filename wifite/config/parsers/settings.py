@@ -161,6 +161,12 @@ def parse_settings_args(cls, args):
         else:
             Color.pl('{!} {R}No captured handshakes/PMKIDs found in %s' % cls.wpa_handshake_dir)
 
+    if getattr(args, 'ignore_failed', False):
+        cls.ignore_failed = True
+        if not isinstance(getattr(cls, 'failed_bssids', None), set):
+            cls.failed_bssids = set()
+        Color.pl('{+} {C}option: {O}ignoring targets whose attacks fail{W}')
+
     if args.clients_only:
         cls.clients_only = True
         Color.pl('{+} {C}option:{W} {O}ignoring targets that do not have associated clients')

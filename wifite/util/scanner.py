@@ -186,6 +186,8 @@ class Scanner:
         # self.target_archives[target.bssid] = ArchivedTarget(target)
 
         self.targets = []
+        if self.target and Configuration.is_failed_bssid(getattr(self.target, 'bssid', None)):
+            self.target = None
         return self.find_targets()
 
     def get_num_attacked(self):
@@ -379,8 +381,17 @@ class Scanner:
         """
 
         if self.target:
-            # When user specifies a specific target
-            return [self.target]
+            if Configuration.is_failed_bssid(getattr(self.target, 'bssid', None)):
+                self.target = None
+            else:
+                # When user specifies a specific target
+                return [self.target]
+
+        if Configuration.ignore_failed:
+            self.targets = [
+                t for t in self.targets
+                if not Configuration.is_failed_bssid(getattr(t, 'bssid', None))
+            ]
 
         if len(self.targets) == 0:
             if self.err_msg is not None:
@@ -491,6 +502,11 @@ class Scanner:
                 # Convert native APs to Target objects
                 native_aps = scanner.get_targets()
                 self.targets = self._convert_native_targets(native_aps)
+                if Configuration.ignore_failed:
+                    self.targets = [
+                        t for t in self.targets
+                        if not Configuration.is_failed_bssid(t.bssid)
+                    ]
 
                 # Honeypot detection for native scanner path
                 if Configuration.detect_honeypots:
