@@ -32,6 +32,8 @@ def initialize_defaults(cls):
     cls.ignore_essids = None  # ESSIDs to ignore
     cls.ignore_captured = False  # Ignore targets with existing captures
     cls.ignore_cracked = False  # Ignore previously-cracked BSSIDs
+    cls.ignore_failed = False  # Ignore targets whose attacks failed
+    cls.failed_bssids = set()  # Failed target BSSIDs tracked in-memory for the session
     cls.clients_only = False  # Only show targets that have associated clients
     cls.all_bands = False  # Scan for both 2Ghz and 5Ghz channels
     cls.two_ghz = False  # Scan 2.4Ghz channels

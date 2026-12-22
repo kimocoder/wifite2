@@ -77,6 +77,8 @@ class Configuration:
     five_ghz = None
     ignore_captured = None
     ignore_cracked = None
+    ignore_failed = None
+    failed_bssids = set()
     ignore_essids = None
     ignore_old_handshakes = None
     infinite_mode = None
@@ -199,6 +201,44 @@ class Configuration:
     monitor_hop = None
     # System check mode
     syscheck = None
+
+    @classmethod
+    def mark_failed_bssid(cls, bssid):
+        """Record a target BSSID whose attack failed during this session."""
+        if not bssid:
+            return
+        if not isinstance(cls.failed_bssids, set):
+            cls.failed_bssids = set(cls.failed_bssids) if cls.failed_bssids else set()
+        cls.failed_bssids.add(bssid.upper())
+
+    @classmethod
+    def clear_failed_bssid(cls, bssid):
+        """Remove a BSSID from the session's failed set (e.g. after a later success)."""
+        if not bssid or not isinstance(cls.failed_bssids, set):
+            return
+        normalized = bssid.upper()
+        cls.failed_bssids.discard(normalized)
+        cls.failed_bssids.discard(bssid)
+
+    @classmethod
+    def is_failed_bssid(cls, bssid):
+        """Return True when --ignore-failed is active and bssid has failed."""
+        if not cls.ignore_failed or not bssid:
+            return False
+        normalized = bssid.upper()
+        if isinstance(cls.ignore_failed, (set, list, tuple)):
+            if normalized in cls.ignore_failed or any(
+                isinstance(item, str) and item.upper() == normalized
+                for item in cls.ignore_failed
+            ):
+                return True
+        if cls.failed_bssids:
+            if normalized in cls.failed_bssids or any(
+                isinstance(item, str) and item.upper() == normalized
+                for item in cls.failed_bssids
+            ):
+                return True
+        return False
 
     @classmethod
     def load_manufacturers(cls):
