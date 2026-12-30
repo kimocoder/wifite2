@@ -288,8 +288,9 @@ class Airodump(Dependency):
                         # Skip if we can't parse the client row
                         continue
 
-                    if 'not associated' in client.bssid:
-                        # Ignore unassociated clients
+                    if not client.associated:
+                        # Ignore unassociated clients (case-insensitive check;
+                        # client.bssid is stored upper-cased).
                         continue
 
                     # Add this client to the appropriate Target (O(1) dict lookup)
