@@ -36,6 +36,13 @@ class AttackAll:
             Color.pl('{!} {R}Error: No targets provided for attack{W}')
             return 0
 
+        if Configuration.ignore_failed:
+            skipped = [t for t in targets if Configuration.is_failed_bssid(t.bssid)]
+            if skipped:
+                for target in skipped:
+                    Color.pl('{!} {O}Skipping previously-failed target {C}%s{W}' % target.bssid)
+                targets = [t for t in targets if not Configuration.is_failed_bssid(t.bssid)]
+
         if any(t.wps for t in targets) and not AttackWPS.can_attack_wps():
             # Warn that WPS attacks are not available.
             Color.pl('{!} {O}Note: WPS attacks are not possible because you do not have {C}reaver{O} nor {C}bully{W}')
@@ -98,6 +105,7 @@ class AttackAll:
             target.authentication, target.wps, target.power, targets_remaining))
         if 'MGT' in target.authentication:
             Color.pl("\n{!}{O}Skipping. Target is using {C}WPA-Enterprise {O}and can not be cracked.")
+            Configuration.mark_failed_bssid(target.bssid)
             # Mark as failed in session
             if session and session_mgr:
                 session_mgr.mark_target_failed(session, target.bssid, "WPA-Enterprise not supported")
@@ -117,6 +125,7 @@ class AttackAll:
             if not is_wpa3_target:
                 Color.pl('{!} {O}Skipping {C}%s{O}: {C}--wpa3-only{O} is set and '
                          'target is not WPA3-SAE{W}' % (target.essid or target.bssid))
+                Configuration.mark_failed_bssid(target.bssid)
                 if session and session_mgr:
                     session_mgr.mark_target_failed(session, target.bssid, "Not WPA3 (--wpa3-only)")
                     session_mgr.save_session(session)
@@ -131,6 +140,7 @@ class AttackAll:
                 attacks.append(EvilTwin(target))
             else:
                 Color.pl('{!} {O}Evil Twin attack only works on WPA/WPA2/WPA3 networks{W}')
+                Configuration.mark_failed_bssid(target.bssid)
                 # Mark as failed in session
                 if session and session_mgr:
                     session_mgr.mark_target_failed(session, target.bssid, "Evil Twin requires WPA/WPA2/WPA3")
@@ -208,6 +218,7 @@ class AttackAll:
 
         if not attacks:
             Color.pl('{!} {R}Error: {O}Unable to attack: no attacks available')
+            Configuration.mark_failed_bssid(target.bssid)
             # Mark as failed in session
             if session and session_mgr:
                 session_mgr.mark_target_failed(session, target.bssid, "No attacks available")
@@ -276,6 +287,7 @@ class AttackAll:
                     if answer == Answer.Continue:
                         continue
                     elif answer == Answer.Skip:
+                        Configuration.mark_failed_bssid(target.bssid)
                         if session and session_mgr:
                             session_mgr.mark_target_failed(session, target.bssid, "Skipped by user")
                             session_mgr.save_session(session)
@@ -284,6 +296,7 @@ class AttackAll:
                     elif answer == Answer.Ignore:
                         from ..model.result import CrackResult
                         CrackResult.ignore_target(target)
+                        Configuration.mark_failed_bssid(target.bssid)
                         if session and session_mgr:
                             session_mgr.mark_target_failed(session, target.bssid, "Ignored by user")
                             session_mgr.save_session(session)
@@ -294,6 +307,12 @@ class AttackAll:
         finally:
             if scope is not None:
                 scope.close()
+
+        # Track in-memory failed targets for --ignore-failed
+        if attack_successful:
+            Configuration.clear_failed_bssid(target.bssid)
+        elif not capture_successful:
+            Configuration.mark_failed_bssid(target.bssid)
 
         # Update session after target completion
         if session and session_mgr:

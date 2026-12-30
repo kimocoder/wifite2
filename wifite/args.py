@@ -451,6 +451,11 @@ against the real AP and captures valid passwords.
                           dest='ignore_captured',
                           help=Color.s('Hides targets with existing captured handshakes/pmkid. (default: {G}off{W})'))
 
+        glob.add_argument('--ignore-failed',
+                          action='store_true',
+                          dest='ignore_failed',
+                          help=Color.s('Hides previously-failed targets during this session. (default: {G}off{W})'))
+
         glob.add_argument('--clients-only',
                           action='store_true',
                           dest='clients_only',
