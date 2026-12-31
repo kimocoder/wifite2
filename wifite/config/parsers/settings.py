@@ -71,6 +71,10 @@ def parse_settings_args(cls, args):
             args.scan_time = cls.inf_wait_time
         Color.pl('')
 
+    if getattr(args, 'smart_order', False):
+        cls.smart_order = True
+        Color.pl('{+} {C}option:{W} ({G}smart-order{W}) PMF-aware attack ordering')
+
     if args.show_bssids:
         cls.show_bssids = True
         Color.pl('{+} {C}option:{W} showing {G}bssids{W} of targets during scan')
