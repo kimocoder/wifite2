@@ -241,6 +241,13 @@ This command provides a comprehensive report including:
 Features
 --------
 
+### Offline configuration audit
+
+Review an existing airodump-ng CSV without transmitting or changing a wireless
+interface: `python3 -m wifite.util.passive_audit scan-01.csv`. See the
+[offline audit guide](docs/PASSIVE_AUDIT.md) for BSSID filters, JSON output,
+optional WPS/PMF configuration, and the limits of the observations.
+
 ### Attack Methods
 * **[PMKID hash capture](https://hashcat.net/forum/thread-7717.html)** - Fast, clientless WPA/WPA2 attack (enabled by default)
 * **Passive PMKID Sniffing** - Continuous, untargeted PMKID capture from all nearby networks (use with: `--pmkid-passive`)
