@@ -215,10 +215,10 @@ class AttackWPA3SAE(Attack):
           1. Displays vulnerability details
           2. Runs timing probes against the AP with candidate passwords
           3. Partitions the password space into fast/slow buckets
-          4. Reorders the wordlist and cracks with hashcat
+          4. Reports timing observations without claiming password recovery
 
         Falls through to the next strategy if timing is disabled,
-        not viable, or cracking fails.
+        not viable, or analysis completes.
         """
         from ..util.dragonblood import DragonbloodDetector
         from ..util.dragonblood_timing import DragonbloodTimingAttack
@@ -310,14 +310,11 @@ class AttackWPA3SAE(Attack):
                     f'Timing analysis: {analysis.confidence:.0%} confidence, '
                     f'{len(analysis.fast_passwords)} fast passwords')
 
-            # If the partition is meaningful, reorder the wordlist and crack
+            # A timing partition alone is not a password verifier.
             if analysis.confidence >= 0.3 and analysis.fast_passwords:
-                Color.pl('{+} {G}Timing partition usable — '
-                         'reordering wordlist for optimised cracking{W}')
-
-                optimised_wl = timing.get_prioritised_wordlist(wordlist)
-                if optimised_wl:
-                    return self._crack_with_wordlist(optimised_wl)
+                Color.pl('{+} {O}A timing partition was observed; '
+                         'it does not independently verify a password.{W}')
+                return False
 
             Color.pl('{!} {O}Timing partition too weak for reliable '
                      'password space reduction{W}')
@@ -413,8 +410,8 @@ class AttackWPA3SAE(Attack):
         Color.pl('{!} {O}Offline password recovery is only feasible via:{W}')
         Color.pl('    {C}-{W} Transition-mode {C}downgrade{W} to WPA2 '
                  '(captures a crackable 4-way handshake)')
-        Color.pl('    {C}-{W} A successful {C}Dragonblood timing{W} partition '
-                 '(only MODP groups 22/23/24)')
+        Color.pl('    {C}-{W} A timing partition needs an independent verifier; '
+                 'it does not itself recover a password')
         if self.view:
             self.view.add_log('SAE handshake captured (NOT offline-crackable — '
                               'WPA3-SAE resists dictionary attacks)')
@@ -640,46 +637,11 @@ class AttackWPA3SAE(Attack):
         return candidates
 
     def _crack_with_wordlist(self, wordlist_path: str) -> bool:
-        """
-        Crack a captured SAE handshake using hashcat with the given wordlist.
-
-        Attempts a quick SAE capture, then cracks with hashcat mode 22000
-        using the timing-optimised wordlist.
-
-        Returns:
-            True if cracking succeeds.
-        """
-        from ..util.sae_crack import SAECracker
-
-        Color.pl('{+} {C}Capturing SAE handshake for Dragonblood-optimised cracking...{W}')
+        """Report that a timing partition alone is not a password verifier."""
+        Color.pl('{!} {O}Timing results alone do not verify an SAE password; '
+                 'mode 22000 does not directly crack captured SAE exchanges.{W}')
         if self.view:
-            self.view.add_log('Capturing SAE handshake for optimised cracking')
-
-        sae_hs = self.capture_sae_handshake()
-        if not sae_hs:
-            Color.pl('{!} {O}Could not capture SAE handshake for cracking{W}')
-            return False
-
-        Color.pl('{+} {C}Cracking with timing-optimised wordlist...{W}')
-        if self.view:
-            self.view.add_log('Cracking with timing-optimised wordlist')
-
-        key = SAECracker.crack_sae_handshake(
-            sae_hs,
-            wordlist=wordlist_path,
-            show_command=True,
-            verbose=True,
-            scope=self.scope,
-        )
-        if key:
-            Color.pl('{+} {G}Dragonblood timing attack successful!{W}')
-            Color.pl('{+} {G}Key: {C}%s{W}' % key)
-            self._finalize_sae_success(sae_hs, key=key)
-            if self.view:
-                self.view.add_log(f'Key found: {key}')
-            return True
-
-        Color.pl('{!} {O}Cracking with timing-optimised wordlist failed{W}')
+            self.view.add_log('Timing results are not a standalone SAE password verifier')
         return False
 
     def _display_strategy(self):
@@ -736,7 +698,8 @@ class AttackWPA3SAE(Attack):
         is_vulnerable = wpa3_info.get('dragonblood_vulnerable', False)
         
         if is_vulnerable:
-            Color.pl('\n{+} {R}VULNERABLE TO DRAGONBLOOD!{W}')
+            Color.pl('\n{+} {O}Potential Dragonblood indicators observed; '
+                     'vulnerability is not confirmed.{W}')
             
             vulnerable_groups = [g for g in sae_groups if g in WPA3Detector.VULNERABLE_SAE_GROUPS]
             if vulnerable_groups:
@@ -750,12 +713,12 @@ class AttackWPA3SAE(Attack):
             
             Color.pl('\n{+} {O}Recommended Actions:{W}')
             Color.pl('    1. Use dragonslayer for timing-based attacks')
-            Color.pl('    2. Capture SAE handshake for offline cracking')
+            Color.pl('    2. Capture SAE frames for analysis; they are not directly crackable as WPA2 hashes')
             Color.pl('    3. If transition mode, use downgrade attack')
             Color.pl('    4. Recommend AP firmware update to owner')
         else:
-            Color.pl('\n{+} {G}Not vulnerable to known Dragonblood attacks{W}')
-            Color.pl('    - No vulnerable SAE groups detected')
+            Color.pl('\n{+} {O}Dragonblood exposure not established{W}')
+            Color.pl('    - No flagged SAE groups observed; this does not rule out vulnerabilities')
             Color.pl('    - Standard SAE handshake capture recommended')
         
         Color.pl('')
