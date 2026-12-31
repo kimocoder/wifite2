@@ -9,6 +9,7 @@ from ..tools.tshark import Tshark
 
 import re
 import os
+import tempfile
 
 
 class Handshake:
@@ -340,24 +341,25 @@ class Handshake:
                 outfile - Filename to save stripped handshake to.
                           If outfile==None, overwrite existing self.capfile.
         """
-        if not outfile:
-            outfile = f'{self.capfile}.temp'
-            replace_existing_file = True
-        else:
-            replace_existing_file = False
-
-        cmd = [
-            'tshark',
-            '-r', self.capfile,  # input file
-            '-Y', 'wlan.fc.type_subtype == 0x08 || wlan.fc.type_subtype == 0x05 || eapol',  # filter
-            '-w', outfile  # output file
-        ]
-        proc = Process(cmd)
-        proc.wait()
-        if replace_existing_file:
-            from shutil import copy
-            copy(outfile, self.capfile)
-            os.remove(outfile)
+        destination = outfile or self.capfile
+        directory = os.path.dirname(os.path.abspath(destination))
+        fd, temporary = tempfile.mkstemp(prefix='.wifite-strip-', suffix='.cap', dir=directory)
+        os.close(fd)
+        try:
+            cmd = [
+                'tshark',
+                '-r', self.capfile,
+                '-Y', 'wlan.fc.type_subtype == 0x08 || wlan.fc.type_subtype == 0x05 || eapol',
+                '-w', temporary,
+            ]
+            proc = Process(cmd)
+            _, stderr = proc.get_output(timeout=None)
+            if proc.poll() != 0 or os.path.getsize(temporary) == 0:
+                raise RuntimeError('Failed to strip handshake capture: %s' % stderr)
+            os.replace(temporary, destination)
+        finally:
+            if os.path.exists(temporary):
+                os.remove(temporary)
 
     @staticmethod
     def print_pairs(pairs, tool=None):
