@@ -84,7 +84,9 @@ class Reaver(Attack, Dependency):
     @staticmethod
     def is_pixiedust_supported():
         """ Checks if 'reaver' supports WPS Pixie-Dust attack """
-        output = Process(['reaver', '-h']).stderr()
+        proc = Process(['reaver', '-h'])
+        # reaver may print its help to stdout or stderr depending on version.
+        output = (proc.stdout() or '') + (proc.stderr() or '')
         return '--pixie-dust' in output
 
     def run(self):

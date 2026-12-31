@@ -137,6 +137,16 @@ class HashcatCracker:
                  'run will be very slow{W}' % megabytes)
         Color.pl('{!} {O}Try the smallest targeted list first ({C}--dict{W}){W}')
 
+    @staticmethod
+    def _extract_cracked_key(line):
+        """Extract the password from a hashcat 'WPA*...:password' cracked line.
+
+        The WPA hash uses '*' as its field separator and contains no ':', so
+        the password is everything after the FIRST ':' -- preserving any ':'
+        inside the password (rsplit would truncate 'pa:ss' to 'ss').
+        """
+        return line.split(':', 1)[1] if ':' in line else line
+
     def _read_output(self):
         """Consume hashcat stdout; update status and capture cracked hash."""
         if not self.proc or not self.proc.pid.stdout:
@@ -155,9 +165,7 @@ class HashcatCracker:
                 if line.startswith('STATUS\t'):
                     self._parse_status_line(line)
                 elif 'WPA*' in line and ':' in line:
-                    # Cracked hash line: <hash>:<password>. The hash itself
-                    # uses '*' as field separator, so rsplit on ':' is safe.
-                    self._result_key = line.rsplit(':', 1)[-1].strip()
+                    self._result_key = self._extract_cracked_key(line)
                 else:
                     self._stdout_tail.append(line)
                     del self._stdout_tail[:-20]
@@ -534,10 +542,13 @@ class Hashcat(Dependency):
     def should_use_force():
         if Hashcat._force_cache is not None:
             return Hashcat._force_cache
-        command = ['hashcat', '-I']
-        stderr = Process(command).stderr()
-        Hashcat._force_cache = ('No devices found/left' in stderr or
-                                'Unstable OpenCL driver detected!' in stderr)
+        proc = Process(['hashcat', '-I'])
+        # Scan stdout+stderr: hashcat prints device info to stdout, and the
+        # "no devices" notice is not reliably on stderr.
+        output = (proc.stdout() or '') + (proc.stderr() or '')
+        Hashcat._force_cache = ('No devices found' in output or
+                                'No devices left' in output or
+                                'Unstable OpenCL driver detected!' in output)
         return Hashcat._force_cache
 
     @staticmethod
