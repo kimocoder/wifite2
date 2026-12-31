@@ -390,7 +390,18 @@ class Process:
         Returns:
             int: The process exit code.
         """
-        self.pid.wait()
+        # Drain stdout/stderr while waiting. A bare Popen.wait() never reads
+        # the pipes, so a child that writes more than the OS pipe buffer
+        # (~64 KiB) deadlocks forever. get_output(timeout=None) waits for exit
+        # and drains at the same time, caching output so a later stdout()/
+        # stderr() still returns it. Fall back to a plain wait() when draining
+        # does not apply (already drained, or a pipe-less/minimal pid).
+        if getattr(self, '_communicated', False):
+            pass
+        elif hasattr(self.pid, 'communicate') and hasattr(self, '_devnull_handles'):
+            self.get_output(timeout=None)
+        else:
+            self.pid.wait()
         rc = self.pid.returncode
         if rc != 0:
             log_debug('Process', 'Process exited with code %d (ran %ds)' % (
